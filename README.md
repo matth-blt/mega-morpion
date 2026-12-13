@@ -5,8 +5,8 @@
 Ultimate tic-tac-toe for macOS and Windows: play on one screen, or between two computers on the same network.
 
 <p align="center">
-  <img src="assets/screenshots/game-light.png" width="300" alt="Game in progress, light theme">
-  <img src="assets/screenshots/game-dark.png" width="300" alt="Game in progress, dark theme">
+  <img src="assets/screenshots/en-game-light.png" width="300" alt="Game in progress, light theme">
+  <img src="assets/screenshots/en-game-dark.png" width="300" alt="Game in progress, dark theme">
 </p>
 
 ## Rules
@@ -17,23 +17,23 @@ Ultimate tic-tac-toe for macOS and Windows: play on one screen, or between two c
 
 ## Play
 
-The interface is in French.
+- **Local game**: two players take turns on the same screen.
+- **Online, same network**: one player clicks **Create a game** and shares the 6-character code. The other clicks **Join**, types the code, clicks **Search**, checks the address, then **Connect**.
 
-- **Partie locale** (local game): two players take turns on the same screen.
-- **Online, same network**: one player clicks **Créer une partie** (create game) and shares the 6-character code. The other clicks **Rejoindre** (join), types the code, clicks **Chercher** (search), checks the address, then **Connecter** (connect).
+The interface follows your system language (French or English) and theme. The button at the top right switches between light and dark; the app remembers your choice.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/home-dark.png">
-    <img src="assets/screenshots/home-light.png" width="250" alt="Home screen">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en-home-dark.png">
+    <img src="assets/screenshots/en-home-light.png" width="250" alt="Home screen">
   </picture>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/wait-dark.png">
-    <img src="assets/screenshots/wait-light.png" width="250" alt="Waiting with the game code">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en-wait-dark.png">
+    <img src="assets/screenshots/en-wait-light.png" width="250" alt="Waiting with the game code">
   </picture>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/join-dark.png">
-    <img src="assets/screenshots/join-light.png" width="250" alt="Joining with the code">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/en-join-dark.png">
+    <img src="assets/screenshots/en-join-light.png" width="250" alt="Joining with the code">
   </picture>
 </p>
 

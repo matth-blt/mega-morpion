@@ -20,6 +20,7 @@ function show(screen) {
     document.querySelectorAll('.screen').forEach((element) => {
         element.hidden = element.id !== `screen-${screen}`;
     });
+    $('.theme-toggle').hidden = screen === 'game';
 }
 
 /**
@@ -50,12 +51,12 @@ async function hostGame() {
             element.textContent = char === '-' ? '' : char;
             return element;
         }));
-        $('#wait-ip').textContent = info.ip;
+        $('#wait-ip').textContent = t('thisMachine', info.ip);
         state.peerGone = null;
         state.view = null;
         show('wait');
     } catch (error) {
-        setError('home-error', String(error));
+        setError('home-error', t(error));
     }
 }
 
@@ -100,25 +101,23 @@ async function findHost() {
     setError('join-error', null);
     const code = readCode();
     if (code.length !== 6) {
-        setError('join-error', 'Code invalide (6 caractères)');
+        setError('join-error', t('bad_code'));
         return;
     }
     const button = $('[data-action="find"]');
     button.disabled = true;
-    button.textContent = 'Recherche…';
+    button.textContent = t('searching');
     try {
         const found = await invoke('find_host', { code });
         $('#join-ip').value = found.ip;
-        $('#join-source').textContent = found.source === 'réseau'
-            ? 'Partie trouvée sur le réseau.'
-            : 'Adresse déduite du code : vérifie-la.';
+        $('#join-source').textContent = t(found.source === 'network' ? 'foundOnNetwork' : 'foundFromCode');
         $('#join-found').hidden = false;
         $('[data-action="connect"]').focus();
     } catch (error) {
-        setError('join-error', String(error));
+        setError('join-error', t(error));
     } finally {
         button.disabled = false;
-        button.textContent = 'Chercher';
+        button.textContent = t('find');
     }
 }
 
@@ -133,7 +132,7 @@ async function joinGame() {
         show('game');
         render();
     } catch (error) {
-        setError('join-error', String(error));
+        setError('join-error', t(error));
     } finally {
         button.disabled = false;
     }
@@ -154,7 +153,7 @@ function quitGame() {
     const risky = view && view.mode !== 'local' && view.result.kind === 'ongoing' && !state.peerGone;
     if (risky && !button.classList.contains('is-armed')) {
         button.classList.add('is-armed');
-        $('#game-sub').textContent = 'Clique encore pour quitter la partie';
+        $('#game-sub').textContent = t('clickToQuit');
         quitTimer = setTimeout(() => {
             button.classList.remove('is-armed');
             render();
@@ -170,6 +169,13 @@ function askRematch() {
     invoke('rematch').catch(() => {});
 }
 
+function toggleTheme() {
+    const theme = currentTheme() === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(THEME_KEY, theme);
+    applyTheme();
+    invoke('set_theme', { theme }).catch(() => {});
+}
+
 /**
  * Builds the headline under the scores.
  * @param {object} view
@@ -178,18 +184,18 @@ function askRematch() {
  */
 function statusText(view, myTurn) {
     if (state.peerGone) {
-        return state.peerGone;
+        return t(state.peerGone);
     }
     if (view.result.kind === 'win') {
-        return `${view.result.winner} gagne la manche`;
+        return t('markWinsRound', view.result.winner);
     }
     if (view.result.kind === 'draw') {
-        return 'Match nul';
+        return t('draw');
     }
     if (view.mode === 'local') {
-        return `Au tour de ${view.turn}`;
+        return t('turnOf', view.turn);
     }
-    return myTurn ? 'À toi de jouer' : "L'adversaire réfléchit…";
+    return t(myTurn ? 'yourTurn' : 'peerThinking');
 }
 
 /**
@@ -198,9 +204,9 @@ function statusText(view, myTurn) {
  * @returns {string}
  */
 function subText(view) {
-    const parts = [view.me ? `Toi : ${view.me}` : 'Partie locale'];
+    const parts = [view.me ? t('you', view.me) : t('localGame')];
     if (view.score.draws > 0) {
-        parts.push(`${view.score.draws} nul${view.score.draws > 1 ? 's' : ''}`);
+        parts.push(t('draws', view.score.draws));
     }
     return parts.join(' · ');
 }
@@ -217,23 +223,23 @@ function renderBanner(view) {
     const note = $('#banner-note');
     const rematch = $('[data-action="rematch"]');
     if (state.peerGone) {
-        title.textContent = state.peerGone;
+        title.textContent = t(state.peerGone);
         note.textContent = '';
         rematch.hidden = true;
         return;
     }
     if (view.result.kind === 'win') {
         title.innerHTML = `${MARK_SVG[view.result.winner]}<span></span>`;
-        title.lastElementChild.textContent = 'gagne la manche';
+        title.lastElementChild.textContent = t('winsRound');
     } else {
-        title.textContent = 'Match nul';
+        title.textContent = t('draw');
     }
     rematch.hidden = false;
     rematch.disabled = view.rematch.me;
     if (view.rematch.me) {
-        note.textContent = "En attente de l'adversaire…";
+        note.textContent = t('waitingPeer');
     } else if (view.rematch.peer) {
-        note.textContent = "L'adversaire veut une revanche";
+        note.textContent = t('peerWantsRematch');
     } else {
         note.textContent = '';
     }
@@ -242,7 +248,7 @@ function renderBanner(view) {
 function render() {
     const view = state.view;
     if (!view) {
-        $('#game-status').textContent = 'Connexion…';
+        $('#game-status').textContent = t('connecting');
         return;
     }
     const ongoing = view.result.kind === 'ongoing';
@@ -272,6 +278,7 @@ const actions = {
     menu: backToMenu,
     quit: quitGame,
     rematch: askRematch,
+    theme: toggleTheme,
 };
 
 document.addEventListener('click', (event) => {
@@ -336,7 +343,7 @@ listen('host_stopped', (event) => {
     if (state.screen === 'wait') {
         state.view = null;
         show('home');
-        setError('home-error', event.payload);
+        setError('home-error', t(event.payload));
     }
 });
 
@@ -346,6 +353,9 @@ listen('peer_left', (event) => {
         render();
     }
 });
+
+translatePage();
+invoke('set_theme', { theme: storedTheme() }).catch(() => {});
 
 invoke('get_view').then((view) => {
     if (view) {

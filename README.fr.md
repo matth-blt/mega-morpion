@@ -5,8 +5,8 @@
 Le morpion dans le morpion, pour macOS et Windows : à deux sur le même écran, ou entre deux ordinateurs du même réseau.
 
 <p align="center">
-  <img src="assets/screenshots/game-light.png" width="300" alt="Partie en cours, thème clair">
-  <img src="assets/screenshots/game-dark.png" width="300" alt="Partie en cours, thème sombre">
+  <img src="assets/screenshots/fr-game-light.png" width="300" alt="Partie en cours, thème clair">
+  <img src="assets/screenshots/fr-game-dark.png" width="300" alt="Partie en cours, thème sombre">
 </p>
 
 ## Règles
@@ -20,18 +20,20 @@ Le morpion dans le morpion, pour macOS et Windows : à deux sur le même écran,
 - **Partie locale** : les deux joueurs jouent à tour de rôle sur le même écran.
 - **En réseau (même Wi-Fi)** : un joueur clique **Créer une partie** et donne le code de 6 caractères. L'autre clique **Rejoindre**, tape le code, **Chercher**, vérifie l'adresse et **Connecter**.
 
+L'interface suit la langue (français ou anglais) et le thème du système. Le bouton en haut à droite bascule entre clair et sombre ; l'app retient ton choix.
+
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/home-dark.png">
-    <img src="assets/screenshots/home-light.png" width="250" alt="Écran d'accueil">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/fr-home-dark.png">
+    <img src="assets/screenshots/fr-home-light.png" width="250" alt="Écran d'accueil">
   </picture>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/wait-dark.png">
-    <img src="assets/screenshots/wait-light.png" width="250" alt="Attente avec le code de la partie">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/fr-wait-dark.png">
+    <img src="assets/screenshots/fr-wait-light.png" width="250" alt="Attente avec le code de la partie">
   </picture>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/join-dark.png">
-    <img src="assets/screenshots/join-light.png" width="250" alt="Rejoindre avec le code">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/fr-join-dark.png">
+    <img src="assets/screenshots/fr-join-light.png" width="250" alt="Rejoindre avec le code">
   </picture>
 </p>
 

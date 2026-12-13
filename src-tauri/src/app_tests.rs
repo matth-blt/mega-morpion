@@ -6,8 +6,8 @@ use tokio::time::timeout;
 enum UiEvent {
     View(Value),
     Joined,
-    Left(String),
-    Stopped(String),
+    Left(Problem),
+    Stopped(Problem),
 }
 
 struct FakeUi(mpsc::UnboundedSender<UiEvent>);
@@ -23,12 +23,12 @@ impl Ui for FakeUi {
         let _ = self.0.send(UiEvent::Joined);
     }
 
-    fn peer_left(&self, reason: &str) {
-        let _ = self.0.send(UiEvent::Left(reason.to_string()));
+    fn peer_left(&self, reason: Problem) {
+        let _ = self.0.send(UiEvent::Left(reason));
     }
 
-    fn host_stopped(&self, reason: &str) {
-        let _ = self.0.send(UiEvent::Stopped(reason.to_string()));
+    fn host_stopped(&self, reason: Problem) {
+        let _ = self.0.send(UiEvent::Stopped(reason));
     }
 }
 
@@ -79,7 +79,7 @@ async fn host_and_guest_play_over_the_network() {
 
     let info = host.host_game().await.expect("host opens");
     let found = guest.find_host(&info.code).await.expect("host found");
-    assert!(found.ip == "127.0.0.1" || found.source == "réseau");
+    assert!(found.ip == "127.0.0.1" || found.source == "network");
     guest
         .join_game(&info.code, &found.ip)
         .await
@@ -108,7 +108,7 @@ async fn host_and_guest_play_over_the_network() {
     guest.leave();
     loop {
         if let UiEvent::Left(reason) = next(&mut host_ui).await {
-            assert_eq!(reason, PEER_LEFT);
+            assert_eq!(reason, Problem::PeerLeft);
             break;
         }
     }
@@ -127,7 +127,7 @@ async fn joining_with_wrong_code_explains_why() {
         .join_game(&wrong.to_string(), "127.0.0.1")
         .await
         .unwrap_err();
-    assert_eq!(error, "Code incorrect pour cet hôte");
+    assert_eq!(error, Problem::WrongCode);
 }
 
 #[tokio::test]
@@ -135,13 +135,16 @@ async fn malformed_input_is_refused_before_connecting() {
     let (guest, _ui) = app(48231, 48232);
     assert_eq!(
         guest.join_game("ABC", "127.0.0.1").await.unwrap_err(),
-        BAD_CODE
+        Problem::BadCode
     );
     assert_eq!(
-        guest.join_game("04N000", "pas une ip").await.unwrap_err(),
-        "Adresse IP invalide"
+        guest.join_game("04N000", "not an ip").await.unwrap_err(),
+        Problem::BadIp
     );
-    assert_eq!(guest.find_host("??????").await.unwrap_err(), BAD_CODE);
+    assert_eq!(
+        guest.find_host("??????").await.unwrap_err(),
+        Problem::BadCode
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -151,7 +154,7 @@ async fn hosting_twice_on_the_same_ports_fails_clearly() {
     first.host_game().await.unwrap();
     assert_eq!(
         second.host_game().await.unwrap_err(),
-        "Une partie est déjà ouverte sur cette machine"
+        Problem::AlreadyHosting
     );
 }
 
@@ -168,8 +171,27 @@ async fn wrong_codes_close_the_hosted_game() {
         assert!(guest.join_game(&wrong, "127.0.0.1").await.is_err());
     }
     match next(&mut host_ui).await {
-        UiEvent::Stopped(reason) => assert_eq!(reason, TOO_MANY_ATTEMPTS),
+        UiEvent::Stopped(reason) => assert_eq!(reason, Problem::TooManyAttempts),
         other => panic!("expected Stopped, got {other:?}"),
     }
     assert!(host.view().is_none());
+}
+
+#[test]
+fn problems_reach_the_interface_as_snake_case_keys() {
+    let keys = [
+        (Problem::TooManyAttempts, "too_many_attempts"),
+        (Problem::BadIp, "bad_ip"),
+        (Problem::WaitingForPeer, "waiting_for_peer"),
+    ];
+    for (problem, key) in keys {
+        assert_eq!(serde_json::to_value(problem).unwrap(), key);
+    }
+}
+
+#[tokio::test]
+async fn playing_without_a_game_is_refused() {
+    let (app, _ui) = app(48261, 48262);
+    assert_eq!(app.play(0, 0).unwrap_err(), Problem::NoGame);
+    assert_eq!(app.rematch().unwrap_err(), Problem::NoGame);
 }

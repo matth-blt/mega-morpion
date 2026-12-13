@@ -111,7 +111,7 @@ class Board {
                 cell.classList.toggle('is-playable', playable);
                 cell.tabIndex = playable ? 0 : -1;
                 cell.setAttribute('aria-disabled', String(!playable));
-                cell.setAttribute('aria-label', `Grille ${b + 1}, case ${c + 1}${mark ? `, ${mark}` : ''}`);
+                cell.setAttribute('aria-label', t('cell', b + 1, c + 1, mark));
             });
         });
     }

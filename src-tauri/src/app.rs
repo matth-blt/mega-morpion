@@ -12,12 +12,28 @@ use crate::game::{Mark, Move};
 use crate::net::{self, HostEvent, JoinError, LinkEvent, Msg, Peer, RejectReason, Server};
 use crate::session::{Mode, PlayError, Session, Snapshot, View};
 
-const PEER_LEFT: &str = "L'adversaire a quitté la partie";
-const BAD_CODE: &str = "Code invalide (6 caractères)";
-const NO_GAME: &str = "Aucune partie en cours";
-const NO_NETWORK: &str = "Pas de réseau local";
-const TOO_MANY_ATTEMPTS: &str =
-    "Partie fermée : trop de tentatives avec un mauvais code. Crée une nouvelle partie.";
+/// Something the user should know about, sent to the interface as a snake_case key
+/// that it translates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Problem {
+    NoNetwork,
+    BadCode,
+    BadIp,
+    NoGame,
+    WaitingForPeer,
+    AlreadyHosting,
+    HostFailed,
+    Unreachable,
+    WrongCode,
+    VersionMismatch,
+    GameFull,
+    BadReply,
+    NotYourTurn,
+    IllegalMove,
+    PeerLeft,
+    TooManyAttempts,
+}
 
 /// Where the app pushes updates for the interface.
 pub trait Ui: Send + Sync + 'static {
@@ -26,9 +42,9 @@ pub trait Ui: Send + Sync + 'static {
     /// The guest joined the hosted game.
     fn peer_joined(&self);
     /// The other player is gone; `reason` is shown to the user.
-    fn peer_left(&self, reason: &str);
+    fn peer_left(&self, reason: Problem);
     /// The hosted game closed before anyone joined; `reason` is shown to the user.
-    fn host_stopped(&self, reason: &str);
+    fn host_stopped(&self, reason: Problem);
 }
 
 /// Network settings; the defaults are the real ports and the detected local address.
@@ -58,7 +74,7 @@ pub struct HostInfo {
     pub ip: String,
 }
 
-/// Answer of [`App::find_host`]; `source` is `"réseau"` or `"code"`.
+/// Answer of [`App::find_host`]; `source` is `"network"` or `"code"`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Found {
     pub ip: String,
@@ -131,19 +147,17 @@ impl<U: Ui> App<U> {
     /// Opens a hosted game and waits for a guest in the background.
     ///
     /// # Errors
-    /// A message for the user when there is no network or the ports are taken.
-    pub async fn host_game(&self) -> Result<HostInfo, String> {
+    /// The problem when there is no network or the ports are taken.
+    pub async fn host_game(&self) -> Result<HostInfo, Problem> {
         self.leave();
-        let ip = self.local_ip().ok_or(NO_NETWORK)?;
+        let ip = self.local_ip().ok_or(Problem::NoNetwork)?;
         let code = GameCode::random(ip);
         let (tx, rx) = mpsc::unbounded_channel();
         let server = net::start_host(code, self.config.tcp_port, self.config.udp_port, tx)
             .await
             .map_err(|e| match e.kind() {
-                std::io::ErrorKind::AddrInUse => {
-                    "Une partie est déjà ouverte sur cette machine".to_string()
-                }
-                _ => format!("Impossible d'ouvrir la partie : {e}"),
+                std::io::ErrorKind::AddrInUse => Problem::AlreadyHosting,
+                _ => Problem::HostFailed,
             })?;
         let epoch = self.replace(State::Host {
             session: Session::new(),
@@ -160,19 +174,19 @@ impl<U: Ui> App<U> {
     /// Looks for the host of `code` on the network, then falls back to the address in the code.
     ///
     /// # Errors
-    /// A message for the user when the code is malformed or there is no network.
-    pub async fn find_host(&self, code: &str) -> Result<Found, String> {
-        let code = GameCode::parse(code).ok_or(BAD_CODE)?;
+    /// The problem when the code is malformed or there is no network.
+    pub async fn find_host(&self, code: &str) -> Result<Found, Problem> {
+        let code = GameCode::parse(code).ok_or(Problem::BadCode)?;
         let own = self.local_ip();
         let targets = net::broadcast_targets(own);
         let wait = self.config.discovery_wait;
         if let Some(ip) = net::discover(code, self.config.udp_port, &targets, wait).await {
             return Ok(Found {
                 ip: ip.to_string(),
-                source: "réseau",
+                source: "network",
             });
         }
-        let own = own.ok_or(NO_NETWORK)?;
+        let own = own.ok_or(Problem::NoNetwork)?;
         Ok(Found {
             ip: code.guess_ip(own).to_string(),
             source: "code",
@@ -182,14 +196,14 @@ impl<U: Ui> App<U> {
     /// Joins the host at `ip` with `code`; the first view then arrives through [`Ui::view`].
     ///
     /// # Errors
-    /// A message for the user when the input is malformed or the host is unreachable or refuses.
-    pub async fn join_game(&self, code: &str, ip: &str) -> Result<(), String> {
-        let code = GameCode::parse(code).ok_or(BAD_CODE)?;
-        let ip: Ipv4Addr = ip.trim().parse().map_err(|_| "Adresse IP invalide")?;
+    /// The problem when the input is malformed or the host is unreachable or refuses.
+    pub async fn join_game(&self, code: &str, ip: &str) -> Result<(), Problem> {
+        let code = GameCode::parse(code).ok_or(Problem::BadCode)?;
+        let ip: Ipv4Addr = ip.trim().parse().map_err(|_| Problem::BadIp)?;
         self.leave();
         let (stream, me) = net::connect(ip, self.config.tcp_port, code)
             .await
-            .map_err(join_error_text)?;
+            .map_err(join_problem)?;
         let (tx, rx) = mpsc::unbounded_channel();
         let peer = net::spawn_link(stream, tx);
         let epoch = self.replace(State::Guest {
@@ -204,14 +218,14 @@ impl<U: Ui> App<U> {
     /// Plays a move for whoever may play from this app.
     ///
     /// # Errors
-    /// A message when no game is running or the move is refused.
-    pub fn play(&self, board: usize, cell: usize) -> Result<(), String> {
+    /// The problem when no game is running or the move is refused.
+    pub fn play(&self, board: usize, cell: usize) -> Result<(), Problem> {
         let mv = Move { board, cell };
         let mut inner = self.lock();
         match &mut inner.state {
-            State::Idle => Err(NO_GAME.into()),
+            State::Idle => Err(Problem::NoGame),
             State::Local(session) => {
-                session.play(session.turn(), mv).map_err(play_error_text)?;
+                session.play(session.turn(), mv).map_err(play_problem)?;
                 self.ui
                     .view(&View::new(Mode::Local, None, session.snapshot()));
                 Ok(())
@@ -221,11 +235,11 @@ impl<U: Ui> App<U> {
                 peer: Some(peer),
                 ..
             } => {
-                session.play(Mark::X, mv).map_err(play_error_text)?;
+                session.play(Mark::X, mv).map_err(play_problem)?;
                 self.publish(session, peer);
                 Ok(())
             }
-            State::Host { peer: None, .. } => Err("En attente d'un joueur".into()),
+            State::Host { peer: None, .. } => Err(Problem::WaitingForPeer),
             State::Guest { peer, .. } => {
                 peer.send(Msg::Move { board, cell });
                 Ok(())
@@ -236,11 +250,11 @@ impl<U: Ui> App<U> {
     /// Asks for another round: immediate in local play, a vote online.
     ///
     /// # Errors
-    /// A message when no game is running.
-    pub fn rematch(&self) -> Result<(), String> {
+    /// [`Problem::NoGame`] when no game is running.
+    pub fn rematch(&self) -> Result<(), Problem> {
         let mut inner = self.lock();
         match &mut inner.state {
-            State::Idle | State::Host { peer: None, .. } => Err(NO_GAME.into()),
+            State::Idle | State::Host { peer: None, .. } => Err(Problem::NoGame),
             State::Local(session) => {
                 if session.next_round() {
                     self.ui
@@ -292,7 +306,7 @@ impl<U: Ui> App<U> {
             }
             if let HostEvent::Locked = event {
                 inner.state = State::Idle;
-                self.ui.host_stopped(TOO_MANY_ATTEMPTS);
+                self.ui.host_stopped(Problem::TooManyAttempts);
                 return;
             }
             let State::Host { session, peer, .. } = &mut inner.state else {
@@ -319,7 +333,7 @@ impl<U: Ui> App<U> {
                 HostEvent::Link(LinkEvent::Msg(_)) | HostEvent::Locked => {}
                 HostEvent::Link(LinkEvent::Closed) => {
                     *peer = None;
-                    self.ui.peer_left(PEER_LEFT);
+                    self.ui.peer_left(Problem::PeerLeft);
                     return;
                 }
             }
@@ -344,7 +358,7 @@ impl<U: Ui> App<U> {
                 LinkEvent::Msg(_) => {}
                 LinkEvent::Closed => {
                     inner.state = State::Idle;
-                    self.ui.peer_left(PEER_LEFT);
+                    self.ui.peer_left(Problem::PeerLeft);
                     return;
                 }
             }
@@ -383,25 +397,21 @@ impl<U: Ui> App<U> {
     }
 }
 
-fn join_error_text(error: JoinError) -> String {
+fn join_problem(error: JoinError) -> Problem {
     match error {
-        JoinError::Unreachable => {
-            "Hôte introuvable. Vérifie l'IP et que vous êtes sur le même Wi-Fi."
-        }
-        JoinError::Rejected(RejectReason::Code) => "Code incorrect pour cet hôte",
-        JoinError::Rejected(RejectReason::Version) => "Versions de l'app différentes",
-        JoinError::Rejected(RejectReason::Full) => "Partie déjà complète",
-        JoinError::Protocol => "Réponse inattendue de l'hôte",
+        JoinError::Unreachable => Problem::Unreachable,
+        JoinError::Rejected(RejectReason::Code) => Problem::WrongCode,
+        JoinError::Rejected(RejectReason::Version) => Problem::VersionMismatch,
+        JoinError::Rejected(RejectReason::Full) => Problem::GameFull,
+        JoinError::Protocol => Problem::BadReply,
     }
-    .to_string()
 }
 
-fn play_error_text(error: PlayError) -> String {
+fn play_problem(error: PlayError) -> Problem {
     match error {
-        PlayError::NotYourTurn => "Ce n'est pas ton tour",
-        PlayError::Illegal(_) => "Coup impossible",
+        PlayError::NotYourTurn => Problem::NotYourTurn,
+        PlayError::Illegal(_) => Problem::IllegalMove,
     }
-    .to_string()
 }
 
 #[cfg(test)]
