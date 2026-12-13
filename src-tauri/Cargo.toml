@@ -1,0 +1,19 @@
+[package]
+name = "mega-morpion"
+version = "0.1.1"
+description = "Méga morpion en local et en réseau local"
+edition = "2021"
+
+[lib]
+name = "mega_morpion_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+rand = "0.9"

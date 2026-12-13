@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Méga Morpion</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main id="app">
+      <section id="screen-home" class="screen">
+        <div class="logo" aria-hidden="true">
+          <span><svg class="mark mark-x" viewBox="0 0 100 100"><path d="M28 28 72 72M72 28 28 72"/></svg></span>
+          <span></span>
+          <span><svg class="mark mark-o" viewBox="0 0 100 100"><circle cx="50" cy="50" r="24"/></svg></span>
+          <span></span>
+          <span><svg class="mark mark-x" viewBox="0 0 100 100"><path d="M28 28 72 72M72 28 28 72"/></svg></span>
+          <span></span>
+          <span><svg class="mark mark-o" viewBox="0 0 100 100"><circle cx="50" cy="50" r="24"/></svg></span>
+          <span></span>
+          <span><svg class="mark mark-x" viewBox="0 0 100 100"><path d="M28 28 72 72M72 28 28 72"/></svg></span>
+        </div>
+        <h1 class="title">Méga Morpion</h1>
+        <p class="subtitle">Le morpion dans le morpion</p>
+        <div class="menu">
+          <button type="button" class="btn btn-primary" data-action="local">Partie locale</button>
+          <button type="button" class="btn" data-action="host">Créer une partie</button>
+          <button type="button" class="btn" data-action="join">Rejoindre</button>
+        </div>
+        <p id="home-error" class="error" role="alert" hidden></p>
+      </section>
+
+      <section id="screen-wait" class="screen" hidden>
+        <p class="label">Code de la partie</p>
+        <div id="wait-code" class="chips"></div>
+        <p class="hint">Adresse de cette machine : <span id="wait-ip"></span></p>
+        <p class="status"><span class="dot"></span>En attente d'un joueur…</p>
+        <button type="button" class="btn btn-ghost" data-action="menu">Annuler</button>
+      </section>
+
+      <section id="screen-join" class="screen" hidden>
+        <p class="label">Code de la partie</p>
+        <div id="join-code" class="chips">
+          <input aria-label="Caractère 1" autocomplete="off" spellcheck="false">
+          <input aria-label="Caractère 2" autocomplete="off" spellcheck="false">
+          <input aria-label="Caractère 3" autocomplete="off" spellcheck="false">
+          <span class="chip-sep"></span>
+          <input aria-label="Caractère 4" autocomplete="off" spellcheck="false">
+          <input aria-label="Caractère 5" autocomplete="off" spellcheck="false">
+          <input aria-label="Caractère 6" autocomplete="off" spellcheck="false">
+        </div>
+        <button type="button" class="btn btn-primary btn-wide" data-action="find">Chercher</button>
+        <div id="join-found" class="join-found" hidden>
+          <label class="label" for="join-ip">Adresse de l'hôte</label>
+          <input id="join-ip" class="field" autocomplete="off" spellcheck="false">
+          <p id="join-source" class="hint"></p>
+          <button type="button" class="btn btn-primary btn-wide" data-action="connect">Connecter</button>
+        </div>
+        <p id="join-error" class="error" role="alert" hidden></p>
+        <button type="button" class="btn btn-ghost" data-action="menu">Retour</button>
+      </section>
+
+      <section id="screen-game" class="screen screen-game" hidden>
+        <header class="game-head">
+          <div class="score" aria-label="Manches gagnées par X">
+            <svg class="mark mark-x" viewBox="0 0 100 100" aria-hidden="true"><path d="M28 28 72 72M72 28 28 72"/></svg>
+            <span id="score-x">0</span>
+          </div>
+          <div class="game-info">
+            <p id="game-status" class="game-status" aria-live="polite"></p>
+            <p id="game-sub" class="game-sub"></p>
+          </div>
+          <div class="score" aria-label="Manches gagnées par O">
+            <svg class="mark mark-o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="24"/></svg>
+            <span id="score-o">0</span>
+          </div>
+        </header>
+
+        <div class="board-wrap">
+          <div id="board" class="board"></div>
+        </div>
+
+        <div id="banner" class="banner" hidden>
+          <p id="banner-title" class="banner-title"></p>
+          <p id="banner-note" class="banner-note"></p>
+          <div class="banner-actions">
+            <button type="button" class="btn btn-primary" data-action="rematch">Revanche</button>
+            <button type="button" class="btn" data-action="menu">Menu</button>
+          </div>
+        </div>
+
+        <footer id="game-foot" class="game-foot">
+          <button type="button" class="round" data-action="quit" aria-label="Retour au menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg>
+          </button>
+          <div id="turn-pill" class="pill" data-turn="X" role="status" aria-label="Joueur dont c'est le tour">
+            <span class="pill-knob"></span>
+            <span class="pill-slot pill-x"><svg class="mark mark-x" viewBox="0 0 100 100" aria-hidden="true"><path d="M28 28 72 72M72 28 28 72"/></svg></span>
+            <span class="pill-slot pill-o"><svg class="mark mark-o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="24"/></svg></span>
+          </div>
+          <p class="round-label" role="status">Manche <span id="round-number">1</span></p>
+        </footer>
+      </section>
+    </main>
+    <script src="board.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>
