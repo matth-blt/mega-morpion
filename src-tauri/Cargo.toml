@@ -1,6 +1,6 @@
 [package]
 name = "mega-morpion"
-version = "0.2.0"
+version = "0.1.2"
 description = "Méga morpion en local et en réseau local"
 edition = "2021"
 
